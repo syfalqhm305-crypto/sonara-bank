@@ -6,6 +6,8 @@
 <title>بنك سونارا ♦️</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
 <style>
   :root{
     --charcoal:#141417;
@@ -424,9 +426,18 @@
 <script>
 "use strict";
 
-const K_MEMBERS = "sonara-bank-members";
-const K_TX = "sonara-bank-transactions";
-const K_META = "sonara-bank-meta";
+const firebaseConfig = {
+  apiKey: "AIzaSyD6x9ChjGw4_kosFTpd1qxNy8PujLCdRc4",
+  authDomain: "sonara-guild.firebaseapp.com",
+  databaseURL: "https://sonara-guild-default-rtdb.firebaseio.com",
+  projectId: "sonara-guild",
+  storageBucket: "sonara-guild.firebasestorage.app",
+  messagingSenderId: "462526091912",
+  appId: "1:462526091912:web:70d06e6d7be2ddc518053d",
+  measurementId: "G-MRYDMDTV7R"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
 
 let members = [];
 let txs = [];
@@ -443,23 +454,27 @@ const LB_CATEGORIES = [
   { key:"transfers", title:"الأكثر تحويلاً", get:(m)=>m.weeklyTransferred||0, unit:"ماسة" },
 ];
 
+function normalizeList(val){
+  if(!val) return [];
+  return Array.isArray(val) ? val.filter(x=>x!=null) : Object.values(val);
+}
 async function loadAll(){
   try{
-    const r = await window.storage.get(K_MEMBERS, true);
-    members = r && r.value ? JSON.parse(r.value) : [];
-  }catch(e){ members = []; }
+    const snap = await db.ref('members').once('value');
+    members = normalizeList(snap.val());
+  }catch(e){ members = []; showToast('تعذر الاتصال بقاعدة البيانات','warn'); }
   try{
-    const r = await window.storage.get(K_TX, true);
-    txs = r && r.value ? JSON.parse(r.value) : [];
+    const snap = await db.ref('transactions').once('value');
+    txs = normalizeList(snap.val());
   }catch(e){ txs = []; }
   try{
-    const r = await window.storage.get(K_META, true);
-    meta = r && r.value ? Object.assign(meta, JSON.parse(r.value)) : meta;
+    const snap = await db.ref('meta').once('value');
+    if(snap.exists()) meta = Object.assign(meta, snap.val());
   }catch(e){ }
 }
-async function saveMembers(){ try{ await window.storage.set(K_MEMBERS, JSON.stringify(members), true); }catch(e){ showToast("تعذر حفظ البيانات، تحقق من الاتصال","warn"); } }
-async function saveTxs(){ try{ await window.storage.set(K_TX, JSON.stringify(txs), true); }catch(e){} }
-async function saveMeta(){ try{ await window.storage.set(K_META, JSON.stringify(meta), true); }catch(e){} }
+async function saveMembers(){ try{ await db.ref('members').set(members); }catch(e){ showToast("تعذر حفظ البيانات، تحقق من الاتصال","warn"); } }
+async function saveTxs(){ try{ await db.ref('transactions').set(txs); }catch(e){} }
+async function saveMeta(){ try{ await db.ref('meta').set(meta); }catch(e){} }
 
 function todayKey(){ return new Date().toDateString(); }
 function weekStart(){
